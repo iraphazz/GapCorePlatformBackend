@@ -6,6 +6,13 @@ versão fixa (veja o `go.mod`).
 
 **Go + PostgreSQL, monolito modular.**
 
+- 🔑 **Autenticação segura** — Argon2id, sessões em cookie `HttpOnly`, login com Google
+- 🛡️ **Proteção por padrão** — CSRF, limite de tentativas por IP/conta, headers restritivos, HSTS
+- 🗃️ **API REST** para CRM, Prospecção, Social e gestão de equipe/convites
+- 🐘 **PostgreSQL** via `pgx`, sem ORM, com migrations versionadas
+- 📬 **Integrações** — WhatsApp (WAHA, Meta ou API própria), webhooks de entrada/saída, importação de planilhas
+- 🧱 **Monolito modular** — um deploy, um banco, pacotes isolados por domínio
+
 ## Por que esta arquitetura
 
 | Critério | Escolha | Motivo |
