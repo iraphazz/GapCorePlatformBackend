@@ -1,0 +1,76 @@
+# Development stack.
+#   docker compose up -d db mailpit   → PostgreSQL + test inbox (run the API with `go run ./cmd/api`)
+#   docker compose --profile full up -d --build   → everything in containers
+# Mailpit catches every e-mail the API sends: http://localhost:8025
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gapcore
+      POSTGRES_USER: gapcore
+      POSTGRES_PASSWORD: gapcore-dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gapcore -d gapcore"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:1025:1025" # SMTP
+      - "127.0.0.1:8025:8025" # inbox UI
+
+  api:
+    # Needs GH_TOKEN (read access to GapCorePlatformDatabase), e.g.
+    #   GH_TOKEN=$(gh auth token) docker compose --profile full up -d --build
+    build:
+      context: .
+      secrets: [gh_token]
+    profiles: ["full"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://gapcore:gapcore-dev@db:5432/gapcore?sslmode=disable
+      ALLOWED_ORIGINS: http://localhost:5173
+      APP_URL: http://localhost:5173
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # WhatsApp by QR code (CRM → Integrações → WhatsApp → "Rápido, com QR code").
+  #   docker compose --profile whatsapp up -d waha
+  # and in .env: WAHA_URL=http://localhost:3000 (API outside Docker) or http://waha:3000,
+  # WAHA_API_KEY (same as below) and WAHA_WEBHOOK_BASE (how WAHA reaches the API).
+  # WAHA Core (free) keeps one connected number per server.
+  waha:
+    image: devlikeapro/waha:latest
+    profiles: ["whatsapp", "full"]
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-gapcore-waha-dev}
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WAHA_PRINT_QR: "False"
+      WAHA_DASHBOARD_ENABLED: "False"
+      WHATSAPP_SWAGGER_ENABLED: "False"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  pgdata:
+  waha_sessions:
+
+secrets:
+  gh_token:
+    environment: GH_TOKEN

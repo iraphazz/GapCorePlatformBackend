@@ -1,0 +1,10 @@
+# HTTPS (automatic certificate) in front of the web app, which serves the
+# app and forwards /api to the API.
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy web:80
+}

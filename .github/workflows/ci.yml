@@ -1,0 +1,32 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  # The schema module (GapCorePlatformDatabase) is private.
+  GOPRIVATE: github.com/Gapcore/*
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Access private Go modules
+        env:
+          # Fine-grained token with read access to GapCorePlatformDatabase (see README).
+          GH_MODULES_TOKEN: ${{ secrets.GH_MODULES_TOKEN }}
+        run: |
+          if [ -z "$GH_MODULES_TOKEN" ]; then
+            echo "::error::Secret GH_MODULES_TOKEN is missing — see README, section CI"; exit 1
+          fi
+          git config --global url."https://x-access-token:${GH_MODULES_TOKEN}@github.com/".insteadOf "https://github.com/"
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./cmd/api
